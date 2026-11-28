@@ -8,3 +8,5 @@
 .about-story .site-prose{margin-left:auto;margin-right:auto;text-align:center}
 .about-facebook{flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .about-facebook .site-button{align-self:center}
+
+.about-facebook .about-social-links{display:flex;flex-wrap:wrap;justify-content:center;gap:9px}.about-facebook .about-social-links .site-button{white-space:nowrap}

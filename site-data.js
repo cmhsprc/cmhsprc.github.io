@@ -67,5 +67,5 @@ export function pageNav(active) {
     '<a class="site-admin-link" href="./admin/">Admin</a></nav></header>';
 }
 export function pageFooter() {
-  return '<footer><span>Cumilla Modern High School Programming And Robotics Club</span><span><a href="./cmhsprc/">Club rules</a> · <a href="./batch-portal.html">Batch resources</a> · <a href="./admin/">Admin</a></span></footer>';
+  return '<footer><span>Cumilla Modern High School Programming And Robotics Club</span><span><a href="./cmhsprc/">Club rules</a> · <a href="./batch-portal.html">Batch resources</a> · <a href="./admin/">Admin</a></span>' + '<nav class="footer-socials" aria-label="Official social media"><a href="https://www.instagram.com/cmhsprc/" target="_blank" rel="noopener noreferrer">Instagram</a><a href="https://www.youtube.com/@cmhsprc" target="_blank" rel="noopener noreferrer">YouTube</a><a href="https://www.facebook.com/profile.php?id=61594383057761" target="_blank" rel="noopener noreferrer">Facebook</a></nav>' + '</footer>';
 }
