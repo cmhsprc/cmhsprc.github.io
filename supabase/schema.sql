@@ -226,6 +226,7 @@ begin
             when 'students' then 'student'
             when 'batch_resources' then 'post'
             when 'site_pages' then 'website page'
+            when 'site_products' then 'product'
             else 'event'
           end,
           record_key, event_action, changed, auth.uid(), auth.jwt() ->> 'email');
@@ -391,7 +392,7 @@ using (auth.uid() is not null) with check (auth.uid() is not null);
 
 alter table public.admin_activity_log drop constraint if exists admin_activity_log_record_type_check;
 alter table public.admin_activity_log add constraint admin_activity_log_record_type_check
-  check (record_type in ('student', 'post', 'website page', 'event'));
+  check (record_type in ('student', 'post', 'website page', 'event', 'product'));
 drop trigger if exists site_pages_capture_activity on public.site_pages;
 create trigger site_pages_capture_activity after insert or update or delete on public.site_pages
 for each row execute function public.capture_admin_activity('slug');
@@ -403,6 +404,54 @@ create trigger site_pages_stamp before insert or update on public.site_pages
 for each row execute function public.stamp_admin_plan();
 drop trigger if exists site_events_stamp on public.site_events;
 create trigger site_events_stamp before insert or update on public.site_events
+for each row execute function public.stamp_admin_plan();
+
+
+create table if not exists public.site_products (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (length(trim(name)) between 1 and 120),
+  description text not null default '',
+  price_label text not null default '',
+  options text not null default '',
+  image_path text,
+  order_url text not null default 'https://www.instagram.com/cmhsprc/',
+  order_label text not null default 'Order on Instagram',
+  is_available boolean not null default true,
+  is_published boolean not null default false,
+  sort_order integer not null default 0 check (sort_order >= 0),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  updated_by uuid references auth.users(id)
+);
+create index if not exists site_products_public_order_idx on public.site_products (is_published, sort_order, name);
+alter table public.site_products enable row level security;
+revoke all on public.site_products from anon, authenticated;
+grant select, insert, update, delete on public.site_products to authenticated;
+drop policy if exists "Admins manage club products" on public.site_products;
+create policy "Admins manage club products" on public.site_products for all to authenticated
+using (auth.uid() is not null) with check (auth.uid() is not null);
+
+create or replace function public.get_public_site_products()
+returns table (
+  id uuid, name text, description text, price_label text, options text,
+  image_path text, order_url text, order_label text, is_available boolean
+)
+language sql stable security definer set search_path = ''
+as $body$
+  select product.id, product.name, product.description, product.price_label, product.options,
+         product.image_path, product.order_url, product.order_label, product.is_available
+  from public.site_products as product
+  where product.is_published
+  order by product.sort_order, product.name;
+$body$;
+revoke all on function public.get_public_site_products() from public, anon, authenticated;
+grant execute on function public.get_public_site_products() to anon, authenticated;
+
+drop trigger if exists site_products_capture_activity on public.site_products;
+create trigger site_products_capture_activity after insert or update or delete on public.site_products
+for each row execute function public.capture_admin_activity('id');
+drop trigger if exists site_products_stamp on public.site_products;
+create trigger site_products_stamp before insert or update on public.site_products
 for each row execute function public.stamp_admin_plan();
 
 create table if not exists public.attendance_sessions (

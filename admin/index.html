@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0f172a"><meta name="description" content="Private student records and club attendance administration.">
-  <title>Club Records | Admin</title><link rel="icon" href="../assets/brand/cmhs-prc-profile.svg" type="image/svg+xml"><link rel="alternate icon" href="../assets/brand/cmhs-prc-profile.png" type="image/png"><link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="./batch-exports.css"><link rel="stylesheet" href="./resources.css"><link rel="stylesheet" href="./about-editor.css"><script src="./config.js"></script>
+  <title>Club Records | Admin</title><link rel="icon" href="../assets/brand/cmhs-prc-profile.svg" type="image/svg+xml"><link rel="alternate icon" href="../assets/brand/cmhs-prc-profile.png" type="image/png"><link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="./batch-exports.css"><link rel="stylesheet" href="./resources.css"><link rel="stylesheet" href="./about-editor.css"><link rel="stylesheet" href="./products-admin.css"><script src="./config.js"></script>
   <meta name="robots" content="noindex,follow">
 </head>
 <body>
@@ -23,6 +23,7 @@
         <button class="nav-item" type="button" data-page="batches"><span class="nav-icon">▦</span> Batches</button>
         <button class="nav-item" type="button" data-page="resources"><span class="nav-icon">▤</span> Blog & materials</button>
         <button class="nav-item" type="button" data-page="website"><span class="nav-icon">⌂</span> Website</button>
+        <button class="nav-item" type="button" data-page="products"><span class="nav-icon">◇</span> Products</button>
         <button class="nav-item" type="button" data-page="attendance"><span class="nav-icon">✓</span> Attendance</button>
         <button class="nav-item" type="button" data-page="reports"><span class="nav-icon">▤</span> Reports</button>
         <button class="nav-item" type="button" data-page="data"><span class="nav-icon">⌕</span> Data quality</button>
@@ -136,6 +137,30 @@
             <div class="table-heading"><div><h3>All events</h3><p id="site-event-count">Loading…</p></div></div><div class="table-scroll"><table><thead><tr><th>Date</th><th>Event</th><th>Type</th><th>Status</th><th>Actions</th></tr></thead><tbody id="site-event-table-body"></tbody></table></div><div class="empty-state compact" id="site-event-empty" hidden><strong>No events yet</strong><p>Create an event above. Keep it as a draft until details are ready.</p></div>
           </article>
         </section>
+        <section class="page-section" data-section="products" hidden>
+          <div class="section-intro"><div><h2>Club products</h2><p>Add merchandise, set its price and options, and publish an order link.</p></div><div class="product-admin-intro-actions"><button class="button primary" id="new-product-button" type="button">＋ Add product</button><a class="button outline" href="../products.html" target="_blank" rel="noopener">Open Products page</a></div></div>
+          <p class="resource-schema-error" id="products-schema-error" hidden></p>
+          <article class="panel product-admin-panel">
+            <div class="panel-heading"><div><h3 id="product-form-heading">Add a product</h3><p>Product photos are public. Order links default to the club’s Instagram profile.</p></div></div>
+            <form id="product-form" class="product-admin-form"><input id="site-product-id" type="hidden">
+              <div class="product-admin-form-grid">
+                <label>Product name<input id="product-name" maxlength="120" required placeholder="e.g. CMHSPRC Hoodie"></label>
+                <label>Price shown<input id="product-price-label" maxlength="80" placeholder="e.g. ৳850 or Contact for price"></label>
+                <label class="product-admin-wide">Description<textarea id="product-description" rows="3" maxlength="1200" placeholder="Describe the product"></textarea></label>
+                <label>Sizes / options<input id="product-options" maxlength="240" placeholder="e.g. S, M, L, XL · Black"></label>
+                <label>Order button text<input id="product-order-label" maxlength="40" value="Order on Instagram"></label>
+                <label class="product-admin-wide">Order link<input id="product-order-url" type="url" maxlength="600" value="https://www.instagram.com/cmhsprc/" required placeholder="https://..."></label>
+                <label>Product photo<input id="product-image" type="file" accept="image/jpeg,image/png,image/webp"><span class="helper-text">JPG, PNG, or WebP up to 5 MB.</span></label>
+                <label>Display order<input id="product-sort-order" type="number" min="0" max="9999" step="1" value="0" required></label>
+              </div>
+              <div class="product-current-image-row"><p id="product-current-image" class="resource-existing-file" hidden></p><button class="table-action delete-resource" id="product-remove-image" type="button" hidden>Remove current photo</button></div>
+              <div class="product-admin-toggles"><label class="website-publish-toggle"><input id="product-is-available" type="checkbox" checked> Available to order</label><label class="website-publish-toggle"><input id="product-is-published" type="checkbox"> Show on the public Products page</label></div>
+              <p class="inline-error" id="product-form-error" role="alert" hidden></p>
+              <div class="resource-form-actions"><button class="button primary" id="save-product" type="submit">Save product</button><button class="button outline" id="cancel-product-edit" type="button" hidden>Cancel edit</button></div>
+            </form>
+          </article>
+          <article class="panel table-panel product-admin-list"><div class="table-heading"><div><h3>Products</h3><p id="site-product-count">Loading products…</p></div></div><div class="table-scroll"><table><thead><tr><th>Photo</th><th>Product</th><th>Price</th><th>Options</th><th>Availability</th><th>Status</th><th>Actions</th></tr></thead><tbody id="site-product-table-body"></tbody></table></div><div class="empty-state compact" id="site-product-empty" hidden><strong>No products yet</strong><p>Add a product above and publish it when its details are ready.</p></div></article>
+        </section>
         <section class="page-section" data-section="attendance" hidden>
           <div class="section-intro"><div><h2>Meeting attendance</h2><p>Create a meeting for a batch, mark its roster, and review attendance history.</p></div><button class="button primary" id="new-session-button" type="button">＋ New meeting</button></div>
           <article class="panel attendance-export-panel"><div><h3>Download batch attendance</h3><p>Excel report with every student, meeting date and title, status, and attendance totals.</p></div><label>Batch<select id="attendance-export-batch"><option value="">Choose a batch</option></select></label><button class="button outline" id="export-batch-attendance-xlsx" type="button">Download Excel (.xlsx)</button></article>
@@ -160,8 +185,8 @@
           <article class="panel admin-plan-panel"><div class="panel-heading"><div><h3>Shared plan</h3><p id="admin-plan-updated">Loading shared plan…</p></div><button class="button primary" id="save-admin-plan" type="button">Save plan</button></div><label class="sr-only" for="admin-plan-content">Shared admin plan</label><textarea id="admin-plan-content" class="admin-plan-editor" placeholder="Write your shared plan here. Add tasks, meeting notes, or reminders."></textarea><p class="inline-error" id="admin-plan-error" role="alert" hidden></p></article>
         </section>
         <section class="page-section" data-section="activity" hidden>
-          <div class="section-intro"><div><h2>Admin activity history</h2><p>ADM001 only. Shows when student records, posts, website pages, and events were created, edited, or deleted. Sensitive field values are not copied into this log.</p></div><button class="button outline" id="refresh-activity" type="button">Refresh</button></div>
-          <article class="panel table-panel"><div class="table-heading"><div><h3>Recent changes</h3><p id="activity-count">Loading activity…</p></div></div><div class="table-scroll"><table><thead><tr><th>When</th><th>Admin</th><th>Record</th><th>ID</th><th>Action</th><th>Fields changed</th></tr></thead><tbody id="activity-table-body"></tbody></table></div><div class="empty-state compact" id="activity-empty" hidden><strong>No activity yet</strong><p>Changes to students, posts, website pages, and events will appear here.</p></div><p class="resource-schema-error" id="activity-error" hidden></p></article>
+          <div class="section-intro"><div><h2>Admin activity history</h2><p>ADM001 only. Shows when student records, posts, website pages, events, and products were created, edited, or deleted. Sensitive field values are not copied into this log.</p></div><button class="button outline" id="refresh-activity" type="button">Refresh</button></div>
+          <article class="panel table-panel"><div class="table-heading"><div><h3>Recent changes</h3><p id="activity-count">Loading activity…</p></div></div><div class="table-scroll"><table><thead><tr><th>When</th><th>Admin</th><th>Record</th><th>ID</th><th>Action</th><th>Fields changed</th></tr></thead><tbody id="activity-table-body"></tbody></table></div><div class="empty-state compact" id="activity-empty" hidden><strong>No activity yet</strong><p>Changes to students, posts, website pages, events, and products will appear here.</p></div><p class="resource-schema-error" id="activity-error" hidden></p></article>
         </section>
         <section class="page-section" data-section="backup" hidden>
           <div class="section-intro"><div><h2>Import & backup</h2><p>Move the current JSON records in, or keep a private encrypted copy.</p></div></div>

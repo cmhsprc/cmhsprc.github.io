@@ -23,7 +23,7 @@ const RESOURCE_MIME_TYPES = {
 const RESOURCE_ACCEPT = ".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv,.zip,.jpg,.jpeg,.png,.webp";
 const COMMITTEE_POSITIONS = ["President", "Vice President", "General Secretary", "Joint Secretary", "Treasurer", "Organizing Secretary", "IT Secretary", "Publicity Secretary", "Delegate", "Trainer", "Assistant Trainer", "Executive Member", "Volunteer Coordinator", "Event Volunteer", "Technical Volunteer", "Content Volunteer"];
 const state = { client: null, userId: "", isCommitteeManager: false, committeePositions: [], formerCommitteeMembers: [], clubAdvisors: [], students: [], batches: [], memberships: [], sessions: [], attendance: [], resources: [], resourcesError: null, websitePages: [], websiteEvents: [], planUpdatedAt: null, page: "overview",
-  currentStudent: null, editingId: null, selectedSessionId: "", attendanceFilter: "All", selectedBatchId: "", pendingImport: [], pendingImportAttendance: [], filteredStudents: [] };
+  currentStudent: null, editingId: null, products: [], productImageCleared: false, selectedSessionId: "", attendanceFilter: "All", selectedBatchId: "", pendingImport: [], pendingImportAttendance: [], filteredStudents: [] };
 const $ = (selector) => document.querySelector(selector);
 
 function escapeHtml(value) {
@@ -103,13 +103,14 @@ function setPage(page) {
   state.page = page;
   document.querySelectorAll(".page-section").forEach((section) => { section.hidden = section.dataset.section !== page; });
   document.querySelectorAll(".nav-item[data-page]").forEach((button) => button.classList.toggle("active", button.dataset.page === page));
-  const titles = { overview: "Overview", students: "Students", committee: "Committee & volunteers", batches: "Batches", resources: "Blog & materials", website: "Main website", attendance: "Attendance", reports: "Reports", data: "Data quality", plan: "Admin plan", activity: "Activity log", backup: "Import & backup" };
+  const titles = { overview: "Overview", students: "Students", committee: "Committee & volunteers", batches: "Batches", resources: "Blog & materials", website: "Main website", products: "Products", attendance: "Attendance", reports: "Reports", data: "Data quality", plan: "Admin plan", activity: "Activity log", backup: "Import & backup" };
   $("#page-title").textContent = titles[page] || "Overview";
   if (page === "students") renderStudents();
   if (page === "committee") { renderCommittee(); renderFormerCommittee(); renderClubAdvisors(); }
   if (page === "batches") renderBatches();
   if (page === "resources") renderResources();
   if (page === "website") loadWebsiteData();
+  if (page === "products") loadProducts();
   if (page === "attendance") renderAttendance();
   if (page === "reports") renderReports();
   if (page === "data") renderQuality();
@@ -194,7 +195,7 @@ async function loadActivityLog() {
     body.innerHTML = rows.map((item) => {
       const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.logged_at));
       const fields = (item.changed_fields || []).map((field) => field.replaceAll("_", " ")).join(", ") || "—";
-      const recordLabel = { student: "Student", post: "Post / material", "website page": "Website page", event: "Event" }[item.record_type] || "Record";
+      const recordLabel = { student: "Student", post: "Post / material", "website page": "Website page", event: "Event", product: "Product" }[item.record_type] || "Record";
       return "<tr><td>" + escapeHtml(when) + "</td><td>" + escapeHtml(item.actor_email || "Admin") + "</td><td>" + recordLabel + "</td><td>" + escapeHtml(item.record_id) + "</td><td>" + escapeHtml(item.action) + "</td><td>" + escapeHtml(fields) + "</td></tr>";
     }).join("");
   } catch (error) { errorEl.textContent = "Could not load activity. Run the updated supabase/schema.sql. " + (error.message || "Connection failed."); errorEl.hidden = false; body.innerHTML = ""; $("#activity-count").textContent = "Unavailable"; $("#activity-empty").hidden = true; }
@@ -364,6 +365,138 @@ $("#site-event-table-body").addEventListener("click", async (event) => {
   if (error) { showToast("Could not delete event: " + error.message, "error"); remove.disabled = false; return; }
   if (item.id === $("#site-event-id").value) resetSiteEventForm();
   await loadWebsiteData(); showToast("Event deleted.", "success");
+});
+
+
+const PRODUCT_DEFAULT_ORDER_URL = "https://www.instagram.com/cmhsprc/";
+function productPublicImage(path) { return path ? publicResourceUrl(path) : ""; }
+function renderProductAdminList() {
+  const body = $("#site-product-table-body"); if (!body) return;
+  const products = state.products.slice().sort((a, b) => Number(a.sort_order) - Number(b.sort_order) || String(a.name).localeCompare(String(b.name)));
+  $("#site-product-count").textContent = products.length + (products.length === 1 ? " product" : " products");
+  $("#site-product-empty").hidden = products.length > 0;
+  body.innerHTML = products.map((item) => {
+    const image = productPublicImage(item.image_path);
+    const thumbnail = image ? '<img class="product-admin-thumb" src="' + escapeHtml(image) + '" alt="">' : '<span class="product-admin-thumb-placeholder">—</span>';
+    return '<tr><td>' + thumbnail + '</td><td><strong>' + escapeHtml(item.name) + '</strong></td><td>' + escapeHtml(item.price_label || "—") + '</td><td>' + escapeHtml(item.options || "—") + '</td><td>' + (item.is_available ? "Available" : "Unavailable") + '</td><td><span class="resource-status ' + (item.is_published ? "published" : "draft") + '">' + (item.is_published ? "Published" : "Draft") + '</span></td><td><div class="resource-row-actions"><button class="table-action" type="button" data-edit-site-product="' + escapeHtml(item.id) + '">Edit</button><button class="table-action delete-resource" type="button" data-delete-site-product="' + escapeHtml(item.id) + '">Delete</button></div></td></tr>';
+  }).join("");
+}
+async function loadProducts() {
+  const errorEl = $("#products-schema-error"); if (!errorEl) return;
+  errorEl.hidden = true;
+  try {
+    const { data, error } = await state.client.from("site_products").select("*").order("sort_order").order("name");
+    if (error) throw error;
+    state.products = data || [];
+    renderProductAdminList();
+  } catch (error) {
+    state.products = [];
+    $("#site-product-count").textContent = "Unavailable";
+    $("#site-product-empty").hidden = true;
+    $("#site-product-table-body").innerHTML = "";
+    errorEl.textContent = "Product management needs the latest supabase/schema.sql. Run it in Supabase SQL Editor, then refresh this page. " + (error.message || "");
+    errorEl.hidden = false;
+  }
+}
+function resetProductForm() {
+  $("#product-form").reset(); $("#site-product-id").value = "";
+  $("#product-order-url").value = PRODUCT_DEFAULT_ORDER_URL;
+  $("#product-order-label").value = "Order on Instagram";
+  $("#product-sort-order").value = "0"; $("#product-is-available").checked = true;
+  $("#product-is-published").checked = false; $("#product-current-image").hidden = true;
+  $("#product-current-image").textContent = ""; $("#product-remove-image").hidden = true; $("#product-form-heading").textContent = "Add a product";
+  $("#save-product").textContent = "Save product"; $("#cancel-product-edit").hidden = true;
+  $("#product-form-error").hidden = true; state.productImageCleared = false;
+}
+function editSiteProduct(id) {
+  const item = state.products.find((product) => product.id === id); if (!item) return;
+  $("#site-product-id").value = item.id; $("#product-name").value = item.name || "";
+  $("#product-description").value = item.description || ""; $("#product-price-label").value = item.price_label || "";
+  $("#product-options").value = item.options || ""; $("#product-order-url").value = item.order_url || PRODUCT_DEFAULT_ORDER_URL;
+  $("#product-order-label").value = item.order_label || "Order now"; $("#product-sort-order").value = String(item.sort_order || 0);
+  $("#product-is-available").checked = Boolean(item.is_available); $("#product-is-published").checked = Boolean(item.is_published);
+  $("#product-image").value = ""; $("#product-form-error").hidden = true; state.productImageCleared = false;
+  const current = $("#product-current-image");
+  current.textContent = item.image_path ? "Current photo: " + item.image_path : "No photo uploaded.";
+  current.hidden = !item.image_path;
+  $("#product-remove-image").hidden = !item.image_path;
+  $("#product-form-heading").textContent = "Edit product"; $("#save-product").textContent = "Save changes";
+  $("#cancel-product-edit").hidden = false; $("#product-form").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function checkedProductOrderUrl(value) {
+  const url = new URL(value || PRODUCT_DEFAULT_ORDER_URL, window.location.href);
+  if (url.protocol !== "https:") throw new Error("Use an https:// order link.");
+  return url.href;
+}
+$("#product-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const errorEl = $("#product-form-error"); errorEl.hidden = true;
+  let orderUrl;
+  try { orderUrl = checkedProductOrderUrl($("#product-order-url").value.trim()); }
+  catch (error) { errorEl.textContent = error.message; errorEl.hidden = false; return; }
+  const file = $("#product-image").files && $("#product-image").files[0];
+  const extension = file ? String(file.name.split(".").pop() || "").toLowerCase() : "";
+  const imageTypes = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
+  if (file && (!imageTypes[extension] || file.type !== imageTypes[extension] || file.size <= 0 || file.size > 5 * 1024 * 1024)) {
+    errorEl.textContent = "Choose a JPG, PNG, or WebP photo smaller than 5 MB."; errorEl.hidden = false; return;
+  }
+  const button = $("#save-product"); button.disabled = true;
+  const id = $("#site-product-id").value;
+  const existing = id ? state.products.find((item) => item.id === id) : null;
+  const oldPath = existing && existing.image_path;
+  const newPath = file ? "product-images/" + createObjectToken() + "." + extension : null;
+  let saved = false;
+  try {
+    if (file) {
+      const uploaded = await state.client.storage.from(PUBLIC_RESOURCE_BUCKET).upload(newPath, file, { contentType: imageTypes[extension], cacheControl: "3600", upsert: false });
+      if (uploaded.error) throw new Error("Photo upload failed: " + uploaded.error.message);
+    }
+    const payload = {
+      name: $("#product-name").value.trim(), description: $("#product-description").value.trim(),
+      price_label: $("#product-price-label").value.trim(), options: $("#product-options").value.trim(),
+      order_url: orderUrl, order_label: $("#product-order-label").value.trim() || "Order now",
+      sort_order: Math.max(0, Number.parseInt($("#product-sort-order").value, 10) || 0),
+      is_available: $("#product-is-available").checked, is_published: $("#product-is-published").checked,
+      image_path: newPath || (state.productImageCleared ? null : (oldPath || null))
+    };
+    const result = existing
+      ? await state.client.from("site_products").update(payload).eq("id", id)
+      : await state.client.from("site_products").insert(payload);
+    if (result.error) throw new Error("Product could not be saved: " + result.error.message);
+    saved = true;
+    if ((newPath || state.productImageCleared) && oldPath) {
+      const removed = await state.client.storage.from(PUBLIC_RESOURCE_BUCKET).remove([oldPath]);
+      if (removed.error) showToast("Product saved, but the old photo could not be removed: " + removed.error.message, "error");
+    }
+    resetProductForm(); await loadProducts(); showToast("Product saved.", "success");
+  } catch (error) {
+    if (newPath && !saved) await state.client.storage.from(PUBLIC_RESOURCE_BUCKET).remove([newPath]);
+    errorEl.textContent = error.message || "Product could not be saved."; errorEl.hidden = false;
+  } finally { button.disabled = false; }
+});
+$("#cancel-product-edit").addEventListener("click", resetProductForm);
+$("#site-product-table-body").addEventListener("click", async (event) => {
+  const edit = event.target.closest("[data-edit-site-product]");
+  if (edit) { editSiteProduct(edit.dataset.editSiteProduct); return; }
+  const remove = event.target.closest("[data-delete-site-product]"); if (!remove) return;
+  const product = state.products.find((item) => item.id === remove.dataset.deleteSiteProduct); if (!product) return;
+  if (!window.confirm("Delete “" + product.name + "”?")) return;
+  remove.disabled = true;
+  const result = await state.client.from("site_products").delete().eq("id", product.id);
+  if (result.error) { showToast("Product could not be deleted: " + result.error.message, "error"); remove.disabled = false; return; }
+  if (product.image_path) {
+    const stored = await state.client.storage.from(PUBLIC_RESOURCE_BUCKET).remove([product.image_path]);
+    if (stored.error) showToast("Product deleted, but its photo could not be removed: " + stored.error.message, "error");
+  }
+  if (product.id === $("#site-product-id").value) resetProductForm();
+  await loadProducts(); showToast("Product deleted.", "success");
+});
+$("#new-product-button").addEventListener("click", resetProductForm);
+$("#product-remove-image").addEventListener("click", () => {
+  state.productImageCleared = true;
+  $("#product-current-image").textContent = "The current photo will be removed when you save.";
+  $("#product-current-image").hidden = false;
+  $("#product-remove-image").hidden = true;
 });
 
 function distinctSorted(values) {
